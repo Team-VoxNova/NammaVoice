@@ -7,6 +7,9 @@ RUN npm install --legacy-peer-deps
 
 COPY . .
 
+# Build the production React/Vite frontend into /app/dist
+RUN npm run build
+
 EXPOSE 3000
 
 CMD ["npm", "start"]
