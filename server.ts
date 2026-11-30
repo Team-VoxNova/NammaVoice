@@ -24,7 +24,8 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const DATA_DIR = path.resolve(__dirname, 'data');
+// const DATA_DIR = path.resolve(__dirname, 'data');
+const DATA_DIR = process.env.VERCEL ? '/tmp/data' : path.resolve(__dirname, 'data');
 const COMPLAINTS_FILE = path.join(DATA_DIR, 'complaints.json');
 
 function ensureComplaintsStore(): ComplaintRecord[] {
@@ -78,7 +79,7 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
-async function createServer() {
+export async function createServer() {
   const app = express();
   app.use(express.json({ limit: '4mb' }));
 
@@ -146,9 +147,9 @@ async function createServer() {
       regionalDescription: regionalDescription || englishDescription,
       regionalLanguageName:
         body.regionalLanguageName === 'Hindi' ||
-        body.regionalLanguageName === 'Kannada' ||
-        body.regionalLanguageName === 'Telugu' ||
-        body.regionalLanguageName === 'Malayalam'
+          body.regionalLanguageName === 'Kannada' ||
+          body.regionalLanguageName === 'Telugu' ||
+          body.regionalLanguageName === 'Malayalam'
           ? body.regionalLanguageName
           : 'Tamil',
       location: {
@@ -162,9 +163,9 @@ async function createServer() {
       durationMentioned: String(body.durationMentioned ?? '').trim() || 'Not specified',
       urgency:
         body.urgency === 'Low' ||
-        body.urgency === 'Medium' ||
-        body.urgency === 'High' ||
-        body.urgency === 'Critical'
+          body.urgency === 'Medium' ||
+          body.urgency === 'High' ||
+          body.urgency === 'Critical'
           ? body.urgency
           : 'Medium',
       status: 'Submitted',
@@ -409,17 +410,17 @@ Rules:
       const category = normalizeCivicCategory(parsed.category);
       const urgency =
         parsed.urgency === 'Low' ||
-        parsed.urgency === 'Medium' ||
-        parsed.urgency === 'High' ||
-        parsed.urgency === 'Critical'
+          parsed.urgency === 'Medium' ||
+          parsed.urgency === 'High' ||
+          parsed.urgency === 'Critical'
           ? parsed.urgency
           : 'Medium';
 
       const regionalLanguageName =
         parsed.regionalLanguageName === 'Hindi' ||
-        parsed.regionalLanguageName === 'Kannada' ||
-        parsed.regionalLanguageName === 'Telugu' ||
-        parsed.regionalLanguageName === 'Malayalam'
+          parsed.regionalLanguageName === 'Kannada' ||
+          parsed.regionalLanguageName === 'Telugu' ||
+          parsed.regionalLanguageName === 'Malayalam'
           ? parsed.regionalLanguageName
           : 'Tamil';
 
@@ -492,11 +493,11 @@ Rules:
     const rawLang = String(body.lang ?? 'en-IN').trim();
     const lang =
       rawLang === 'ta-IN' ||
-      rawLang === 'hi-IN' ||
-      rawLang === 'kn-IN' ||
-      rawLang === 'te-IN' ||
-      rawLang === 'ml-IN' ||
-      rawLang === 'en-IN'
+        rawLang === 'hi-IN' ||
+        rawLang === 'kn-IN' ||
+        rawLang === 'te-IN' ||
+        rawLang === 'ml-IN' ||
+        rawLang === 'en-IN'
         ? rawLang
         : 'en-IN';
 
@@ -857,29 +858,36 @@ Citizen Follow-Up Note: ${citizenNote || 'Issue is still unresolved on the groun
     }
   });
 
-  const isProd = process.env.NODE_ENV === 'production';
-  if (isProd) {
-    const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+
+  if (!process.env.VERCEL) {
+    const isProd = process.env.NODE_ENV === 'production';
+    if (isProd) {
+      const distPath = path.resolve(__dirname, 'dist');
+      app.use(express.static(distPath));
+      app.get('*', (_req, res) => {
+        res.sendFile(path.join(distPath, 'index.html'));
+      });
+    } else {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    }
+
+    const port = Number(process.env.PORT) || 3000;
+    app.listen(port, '0.0.0.0', () => {
+      console.log(`NammaVoice server running at http://localhost:${port}`);
     });
-  } else {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
   }
 
-  const port = Number(process.env.PORT) || 3000;
-  app.listen(port, '0.0.0.0', () => {
-    console.log(`NammaVoice server running at http://localhost:${port}`);
-  });
+  return app;
 }
 
-createServer().catch((err) => {
-  console.error('Failed to start NammaVoice server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  createServer().catch((err) => {
+    console.error('Failed to start NammaVoice server:', err);
+    process.exit(1);
+  });
+}
