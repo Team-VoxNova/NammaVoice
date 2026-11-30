@@ -1,0 +1,6 @@
+{
+  "name": "NammaVoice",
+  "description": "Speak a civic complaint, don't battle a form. A voice-first, accessible, multilingual civic grievance reporting platform for Indian citizens.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
